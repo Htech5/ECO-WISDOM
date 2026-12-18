@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { Language } from "./i18n";
 import {
   POLICIES,
   STARTING_EP,
@@ -16,12 +17,12 @@ export type Reflection = {
 };
 
 type VillageState = {
-  language: "id" | "ja";
+  language: Language;
   villageName: string;
   activePolicyIds: string[];
   reflections: Reflection[];
   setVillageName: (name: string) => void;
-  toggleLanguage: () => void;
+  setLanguage: (language: Language) => void;
   togglePolicy: (id: string) => void;
   addReflection: (lesson: string, idea: string) => void;
   resetVillage: () => void;
@@ -35,7 +36,7 @@ export const useVillageStore = create<VillageState>()(
       activePolicyIds: [],
       reflections: [],
       setVillageName: (name) => set({ villageName: name }),
-      toggleLanguage: () => set((state) => ({ language: state.language === "id" ? "ja" : "id" })),
+      setLanguage: (language) => set({ language }),
       togglePolicy: (id) => {
         const { activePolicyIds } = get();
         const policy = POLICIES.find((p) => p.id === id);

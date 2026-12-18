@@ -28,6 +28,8 @@ import {
   RoadNetwork,
   ToriiGate,
   VillagePlaza,
+  RuralBuildings,
+  StreetLamps,
 } from "./Scenery";
 
 const TREE_SLOTS = 100;
@@ -103,7 +105,7 @@ function TerraceWalls() {
 function RicePaddies({ visuals, water }: { visuals: VillageVisualState; water: number }) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const geometry = useMemo(() => getPaddyGeometry(), []);
-  const count = TERRACE_COLS * PADDY_ROWS;
+  const count = (TERRACE_COLS - 1) * PADDY_ROWS;
 
   const wetColor = useMemo(() => new THREE.Color("#3fc2dd"), []);
   const dryColor = useMemo(() => new THREE.Color("#c9a35a"), []);
@@ -113,7 +115,7 @@ function RicePaddies({ visuals, water }: { visuals: VillageVisualState; water: n
   const slots = useMemo(() => {
     const rand = seededRandom(13);
     const list: { x: number; z: number; y: number }[] = [];
-    for (let col = 0; col < TERRACE_COLS; col++) {
+    for (let col = 1; col < TERRACE_COLS; col++) {
       const x = HILL_EDGE_X - (col + 0.5) * TERRACE_WIDTH;
       const y = terraceHeight(x) + 0.05;
       for (let row = 0; row < PADDY_ROWS; row++) {
@@ -276,7 +278,7 @@ function useHouseGrid(
     const [x0, x1] = xRange;
     const [z0, z1] = zRange;
     const cols = Math.max(1, Math.round((x1 - x0) / spacingX));
-    const rows = Math.max(1, Math.round((z1 - z0) / spacingZ)) * 2;
+    const rows = Math.max(1, Math.round((z1 - z0) / spacingZ));
     const cellW = (x1 - x0) / cols;
     const cellD = (z1 - z0) / rows;
     const slots: HouseSlot[] = [];
@@ -285,8 +287,8 @@ function useHouseGrid(
         const cx = x0 + (col + 0.5) * cellW;
         const cz = z0 + (row + 0.5) * cellD;
         slots.push({
-          x: cx + (rand() - 0.5) * cellW * 0.18,
-          z: cz + (rand() - 0.5) * cellD * 0.18,
+          x: cx + (rand() - 0.5) * cellW * 0.55,
+          z: cz + (rand() - 0.5) * cellD * 0.55,
           rotation: Math.round(rand() * 4) * (Math.PI / 2),
           variant: Math.floor(rand() * ROOF_PALETTE.length),
         });
@@ -344,7 +346,7 @@ function groupByVariant(slots: HouseSlot[]): HouseSlot[][] {
 }
 
 function SubakHouses({ cohesion }: { cohesion: number }) {
-  const slots = useHouseGrid(51, [-6.6, -0.9], [0.3, 12.3], 1.35, 1.45);
+  const slots = useHouseGrid(51, [-6.1, -0.7], [-5.8, 17.5], 1.65, 2.05);
   const groups = useMemo(() => groupByVariant(slots), [slots]);
   const shadeSeed = useMemo(() => {
     const rand = seededRandom(151);
@@ -372,7 +374,7 @@ function SubakHouses({ cohesion }: { cohesion: number }) {
 }
 
 function SatoyamaHouses({ cohesion }: { cohesion: number }) {
-  const slots = useHouseGrid(61, [0.7, 9.1], [0.3, 12.3], 1.35, 1.45);
+  const slots = useHouseGrid(61, [0.4, 11.5], [-5.5, 17.5], 1.8, 2.1);
   const groups = useMemo(() => groupByVariant(slots), [slots]);
   const shadeSeed = useMemo(() => {
     const rand = seededRandom(161);
@@ -503,6 +505,8 @@ export function VillageScene({ visuals, water, isNight }: { visuals: VillageVisu
       <River />
       <Bridge />
       <RoadNetwork />
+      <StreetLamps isNight={isNight} />
+      <RuralBuildings isNight={isNight} />
       <TerraceWalls />
       <RicePaddies visuals={visuals} water={water} />
       <IrrigationChannels irrigationLevel={visuals.irrigationLevel} />

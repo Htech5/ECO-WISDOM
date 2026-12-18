@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CulturalDiscovery } from "@/components/CulturalDiscovery";
 import { CulturalReflection } from "@/components/CulturalReflection";
 import { Dashboard } from "@/components/Dashboard";
@@ -32,14 +32,9 @@ export default function Home() {
   const villageName = useVillageStore((s) => s.villageName);
   const language = useVillageStore((s) => s.language);
   const setVillageName = useVillageStore((s) => s.setVillageName);
-  const toggleLanguage = useVillageStore((s) => s.toggleLanguage);
+  const setLanguage = useVillageStore((s) => s.setLanguage);
   const resetVillage = useVillageStore((s) => s.resetVillage);
   const { indicators, remainingEP, visuals } = useVillageDerived();
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setIsNight((current) => !current), 5 * 60 * 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-stone-900">
@@ -49,8 +44,8 @@ export default function Home() {
         <div className="flex items-start justify-between gap-2">
           <div className="pointer-events-auto flex items-center gap-2">
             <VillageNamePill value={villageName} onChange={setVillageName} />
-            <LanguageToggle language={language} onToggle={toggleLanguage} />
-            <TimePill language={language} isNight={isNight} />
+            <LanguageToggle language={language} onChange={setLanguage} />
+            <TimePill language={language} isNight={isNight} onToggle={() => setIsNight((current) => !current)} />
             <button
               onClick={resetVillage}
               className="rounded-full border border-white/15 bg-stone-900/35 px-3 py-2 text-xs text-white/70 backdrop-blur-xl transition hover:text-white"
@@ -74,8 +69,8 @@ export default function Home() {
       )}
 
       {tab !== "simulation" && (
-        <OverlayPanel title={t(language, tab)} onClose={() => setTab("simulation")}>
-          {tab === "discovery" && <CulturalDiscovery />}
+        <OverlayPanel title={t(language, tab)} language={language} onClose={() => setTab("simulation")}>
+          {tab === "discovery" && <CulturalDiscovery language={language} />}
           {tab === "dashboard" && <Dashboard indicators={indicators} language={language} />}
           {tab === "reflection" && <CulturalReflection language={language} />}
         </OverlayPanel>

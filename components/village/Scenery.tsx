@@ -104,8 +104,43 @@ export function RoadNetwork() {
     <group>
       <PavedSegment from={[-6.5, -1]} to={[-1, 6.5]} />
       <PavedSegment from={[-1, 6.5]} to={[9, -1]} />
+      <PavedSegment from={[-1, 6.5]} to={[-4.8, 15.5]} width={1.1} />
+      <PavedSegment from={[-1, 6.5]} to={[5.8, 15.8]} width={1.1} />
+      <PavedSegment from={[-4.8, 2]} to={[5.8, 2]} width={0.9} />
     </group>
   );
+}
+
+function Lamp({ position, isNight }: { position: [number, number, number]; isNight: boolean }) {
+  return <group position={position}>
+    <mesh position={[0, 0.65, 0]} castShadow><cylinderGeometry args={[0.035, 0.05, 1.3, 8]} /><meshStandardMaterial color="#3f403b" roughness={0.7} /></mesh>
+    <mesh position={[0, 1.34, 0]}><sphereGeometry args={[0.12, 10, 8]} /><meshStandardMaterial color={isNight ? "#ffe59a" : "#9b8b66"} emissive={isNight ? "#ffc857" : "#000000"} emissiveIntensity={isNight ? 2.5 : 0} /></mesh>
+    {isNight && <pointLight color="#ffd27a" intensity={0.75} distance={4} position={[0, 1.35, 0]} />}
+  </group>;
+}
+
+export function StreetLamps({ isNight }: { isNight: boolean }) {
+  const positions: [number, number, number][] = [[-4.8, 0, 2], [-2.8, 0, 4.8], [1.4, 0, 5.8], [4.5, 0, 3.2], [-3.8, 0, 10], [3.6, 0, 11.2]];
+  return <group>{positions.map((position, i) => <Lamp key={i} position={position} isNight={isNight} />)}</group>;
+}
+
+function SmallBuilding({ position, kind, isNight }: { position: [number, number, number]; kind: "office" | "hut" | "post"; isNight: boolean }) {
+  const size = kind === "office" ? [2.2, 1.2, 1.6] : kind === "hut" ? [1.2, 0.75, 1.1] : [0.9, 0.65, 0.9];
+  return <group position={position}>
+    <mesh position={[0, size[1] / 2, 0]} castShadow><boxGeometry args={size as [number, number, number]} /><meshStandardMaterial color={kind === "office" ? "#d9c5a0" : "#a98258"} roughness={0.9} /></mesh>
+    <mesh position={[0, size[1] + 0.28, 0]} rotation-y={Math.PI / 4} castShadow><coneGeometry args={[kind === "office" ? 1.55 : 0.95, 0.55, 4]} /><meshStandardMaterial color={kind === "office" ? "#b85c42" : "#725036"} roughness={0.85} /></mesh>
+    {kind === "office" && <mesh position={[0, 0.72, size[2] / 2 + 0.015]}><boxGeometry args={[0.35, 0.5, 0.03]} /><meshStandardMaterial color="#4b3325" /></mesh>}
+    {isNight && <pointLight color="#ffd27a" intensity={kind === "office" ? 0.35 : 0.15} distance={3} position={[0, 1, 0]} />}
+  </group>;
+}
+
+export function RuralBuildings({ isNight }: { isNight: boolean }) {
+  return <group>
+    <SmallBuilding position={[-1.1, 0, 9.4]} kind="office" isNight={isNight} />
+    <SmallBuilding position={[-5.9, 0, 13.3]} kind="post" isNight={isNight} />
+    <SmallBuilding position={[6.3, 0, 8.4]} kind="hut" isNight={isNight} />
+    <SmallBuilding position={[-4.2, 0, -2.6]} kind="hut" isNight={isNight} />
+  </group>;
 }
 
 export function VillagePlaza() {

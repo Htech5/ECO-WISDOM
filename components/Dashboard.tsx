@@ -1,6 +1,6 @@
 "use client";
 
-import { INDICATOR_LABELS, INDICATOR_LABELS_JA, type IndicatorKey } from "@/lib/policies";
+import { type IndicatorKey } from "@/lib/policies";
 import type { Language } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
 
@@ -16,7 +16,7 @@ export function Dashboard({ indicators, language }: { indicators: Record<Indicat
           return (
             <div key={key} className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between text-xs text-stone-600">
-                <span>{language === "ja" ? INDICATOR_LABELS_JA[key] : INDICATOR_LABELS[key]}</span>
+                <span>{t(language, key)}</span>
                 <span className="font-mono tabular-nums">{value}</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100">

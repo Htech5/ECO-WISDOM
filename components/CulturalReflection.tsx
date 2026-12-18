@@ -68,7 +68,7 @@ export function CulturalReflection({ language }: { language: Language }) {
                 <span className="font-medium">{t(language, "ideaLabel")}:</span> {r.idea}
               </p>
               <p className="mt-1 text-[11px] text-stone-400">
-                {new Date(r.createdAt).toLocaleString("id-ID")}
+                {new Date(r.createdAt).toLocaleString(language === "ja" ? "ja-JP" : language === "en" ? "en-US" : "id-ID")}
               </p>
             </div>
           ))}
