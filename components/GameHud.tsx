@@ -1,6 +1,8 @@
 "use client";
 
 import { LeafIcon } from "@/components/icons";
+import type { Language } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
 export function VillageNamePill({
   value,
@@ -27,6 +29,26 @@ export function EcoPointsPill({ value }: { value: number }) {
         <LeafIcon className="h-4 w-4" />
       </span>
       <span className="font-mono text-sm font-semibold tabular-nums text-white">{value} EP</span>
+    </div>
+  );
+}
+
+export function LanguageToggle({ language, onToggle }: { language: Language; onToggle: () => void }) {
+  return (
+    <button
+      onClick={onToggle}
+      aria-label={language === "id" ? "Ganti ke bahasa Jepang" : "日本語からインドネシア語へ変更"}
+      className="rounded-full border border-white/15 bg-stone-900/35 px-3 py-2 text-xs font-medium text-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.25)] backdrop-blur-xl transition hover:bg-stone-900/55"
+    >
+      {language === "id" ? "日本語" : "ID"}
+    </button>
+  );
+}
+
+export function TimePill({ language, isNight }: { language: Language; isNight: boolean }) {
+  return (
+    <div className="rounded-full border border-white/15 bg-stone-900/35 px-3 py-2 text-xs text-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.25)] backdrop-blur-xl">
+      {isNight ? "☾" : "☀"} {t(language, isNight ? "night" : "day")}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { VillageScene } from "./VillageScene";
 import type { VillageVisualState } from "@/lib/policies";
 
-export function VillageCanvas({ visuals, water }: { visuals: VillageVisualState; water: number }) {
+export function VillageCanvas({ visuals, water, isNight }: { visuals: VillageVisualState; water: number; isNight: boolean }) {
   return (
     <div className="absolute inset-0">
       <Canvas
@@ -15,10 +15,10 @@ export function VillageCanvas({ visuals, water }: { visuals: VillageVisualState;
         camera={{ position: [6, 13, 26], fov: 42 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
       >
-        <color attach="background" args={["#bcd7e0"]} />
-        <fog attach="fog" args={["#bcd7e0", 20, 42]} />
+        <color attach="background" args={[isNight ? "#11182f" : "#bcd7e0"]} />
+        <fog attach="fog" args={[isNight ? "#11182f" : "#bcd7e0", 20, 42]} />
         <Suspense fallback={null}>
-          <VillageScene visuals={visuals} water={water} />
+          <VillageScene visuals={visuals} water={water} isNight={isNight} />
         </Suspense>
       </Canvas>
     </div>

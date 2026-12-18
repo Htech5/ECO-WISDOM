@@ -16,10 +16,12 @@ export type Reflection = {
 };
 
 type VillageState = {
+  language: "id" | "ja";
   villageName: string;
   activePolicyIds: string[];
   reflections: Reflection[];
   setVillageName: (name: string) => void;
+  toggleLanguage: () => void;
   togglePolicy: (id: string) => void;
   addReflection: (lesson: string, idea: string) => void;
   resetVillage: () => void;
@@ -28,10 +30,12 @@ type VillageState = {
 export const useVillageStore = create<VillageState>()(
   persist(
     (set, get) => ({
+      language: "id",
       villageName: "Harmony Village",
       activePolicyIds: [],
       reflections: [],
       setVillageName: (name) => set({ villageName: name }),
+      toggleLanguage: () => set((state) => ({ language: state.language === "id" ? "ja" : "id" })),
       togglePolicy: (id) => {
         const { activePolicyIds } = get();
         const policy = POLICIES.find((p) => p.id === id);

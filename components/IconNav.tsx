@@ -2,18 +2,21 @@
 
 import { BookIcon, ChartIcon, ChatIcon, VillageIcon } from "@/components/icons";
 import type { TabId } from "@/lib/tabs";
+import type { Language } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
-const TABS: { id: TabId; label: string; Icon: typeof BookIcon }[] = [
-  { id: "discovery", label: "Cultural Discovery", Icon: BookIcon },
-  { id: "simulation", label: "Village Simulation", Icon: VillageIcon },
-  { id: "dashboard", label: "Impact Dashboard", Icon: ChartIcon },
-  { id: "reflection", label: "Cultural Reflection", Icon: ChatIcon },
+const TABS: { id: TabId; key: "discovery" | "simulation" | "dashboard" | "reflection"; Icon: typeof BookIcon }[] = [
+  { id: "discovery", key: "discovery", Icon: BookIcon },
+  { id: "simulation", key: "simulation", Icon: VillageIcon },
+  { id: "dashboard", key: "dashboard", Icon: ChartIcon },
+  { id: "reflection", key: "reflection", Icon: ChatIcon },
 ];
 
-export function IconNav({ active, onChange }: { active: TabId; onChange: (id: TabId) => void }) {
+export function IconNav({ active, onChange, language }: { active: TabId; onChange: (id: TabId) => void; language: Language }) {
   return (
     <nav className="flex gap-1 rounded-full border border-white/15 bg-stone-900/35 p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.25)] backdrop-blur-xl">
-      {TABS.map(({ id, label, Icon }) => {
+      {TABS.map(({ id, key, Icon }) => {
+        const label = t(language, key);
         const isActive = active === id;
         return (
           <button

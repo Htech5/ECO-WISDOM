@@ -276,7 +276,7 @@ function useHouseGrid(
     const [x0, x1] = xRange;
     const [z0, z1] = zRange;
     const cols = Math.max(1, Math.round((x1 - x0) / spacingX));
-    const rows = Math.max(1, Math.round((z1 - z0) / spacingZ));
+    const rows = Math.max(1, Math.round((z1 - z0) / spacingZ)) * 2;
     const cellW = (x1 - x0) / cols;
     const cellD = (z1 - z0) / rows;
     const slots: HouseSlot[] = [];
@@ -487,15 +487,15 @@ function CulturalMarkers({ visible }: { visible: boolean }) {
   );
 }
 
-export function VillageScene({ visuals, water }: { visuals: VillageVisualState; water: number }) {
+export function VillageScene({ visuals, water, isNight }: { visuals: VillageVisualState; water: number; isNight: boolean }) {
   return (
     <>
-      <ambientLight intensity={0.85} />
-      <hemisphereLight args={["#d8ecf5", "#6aab45", 0.7]} />
+      <ambientLight intensity={isNight ? 0.25 : 0.85} color={isNight ? "#8094d8" : "#ffffff"} />
+      <hemisphereLight args={[isNight ? "#27345c" : "#d8ecf5", "#6aab45", isNight ? 0.3 : 0.7]} />
       <directionalLight
         position={[12, 16, 8]}
-        intensity={1.05}
-        color="#fff8e8"
+        intensity={isNight ? 0.18 : 1.05}
+        color={isNight ? "#9baeea" : "#fff8e8"}
         castShadow
         shadow-mapSize={[1024, 1024]}
       />

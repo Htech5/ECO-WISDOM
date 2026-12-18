@@ -16,6 +16,13 @@ export const INDICATOR_LABELS: Record<IndicatorKey, string> = {
   welfare: "Kesejahteraan Masyarakat",
 };
 
+export const INDICATOR_LABELS_JA: Record<IndicatorKey, string> = {
+  water: "水資源",
+  agriculture: "農業生産性",
+  biodiversity: "生物多様性",
+  welfare: "地域の幸福",
+};
+
 export const STARTING_EP = 100;
 export const BASE_INDICATOR = 50;
 

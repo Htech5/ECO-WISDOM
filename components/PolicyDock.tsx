@@ -2,8 +2,18 @@
 
 import { POLICIES } from "@/lib/policies";
 import { useVillageStore } from "@/lib/store";
+import type { Language } from "@/lib/i18n";
 
-export function PolicyDock({ remainingEP }: { remainingEP: number }) {
+const POLICY_NAMES_JA: Record<string, string> = {
+  irigasi_kolektif: "共同灌漑",
+  musyawarah_petani: "農家の話し合い",
+  restorasi_hutan: "森林再生",
+  pertanian_biodiversitas: "生物多様性農業",
+  pertukaran_budaya: "文化知識の交換",
+  pertanian_intensif: "集約農業",
+};
+
+export function PolicyDock({ remainingEP, language }: { remainingEP: number; language: Language }) {
   const activePolicyIds = useVillageStore((s) => s.activePolicyIds);
   const togglePolicy = useVillageStore((s) => s.togglePolicy);
 
@@ -30,7 +40,7 @@ export function PolicyDock({ remainingEP }: { remainingEP: number }) {
             <span className="text-[10px] font-medium uppercase tracking-wide opacity-70">
               {policy.inspiration}
             </span>
-            <span className="text-sm leading-tight font-medium">{policy.name}</span>
+            <span className="text-sm leading-tight font-medium">{language === "ja" ? POLICY_NAMES_JA[policy.id] : policy.name}</span>
             <span className="mt-auto font-mono text-xs tabular-nums opacity-80">
               {policy.cost} EP
             </span>
