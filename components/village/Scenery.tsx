@@ -1,68 +1,116 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import {
-  buildPavedRoadGeometry,
-  buildRibbonGeometry,
-  getBushGeometry,
-  getGrassTuftGeometry,
-  getRockGeometry,
-  seededRandom,
-} from "@/lib/geometries";
+import { village, type Prop } from "@/lib/villageLayout";
 
-const RIVER_POINTS: [number, number][] = [
-  [-23, -9],
-  [-16, -9.6],
-  [-8, -8.6],
-  [0, -9.2],
-  [8, -8.3],
-  [16, -9.4],
-  [23, -9],
-];
-const RIVER_WIDTHS = [5, 5.5, 6, 5.5, 6, 5.2, 5];
-
-export function River() {
-  const matRef = useRef<THREE.MeshStandardMaterial>(null);
-  const geometry = useMemo(() => {
-    const points = RIVER_POINTS.map(([z, x]) => new THREE.Vector3(x, 0.04, z));
-    return buildRibbonGeometry(points, RIVER_WIDTHS);
-  }, []);
-
-  useFrame(({ clock }) => {
-    if (!matRef.current) return;
-    const t = clock.getElapsedTime();
-    matRef.current.emissiveIntensity = 0.15 + Math.sin(t * 1.5) * 0.08;
-  });
-
+export function Instances({
+  geometry,
+  slots,
+  glow,
+  unlit = false,
+}: {
+  geometry: THREE.BufferGeometry;
+  slots: Prop[];
+  glow?: string;
+  unlit?: boolean;
+}) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const obj = new THREE.Object3D();
+    const color = new THREE.Color();
+    slots.forEach((s, i) => {
+      obj.position.set(s.x, s.y ?? 0, s.z);
+      obj.rotation.y = s.rotation;
+      obj.scale.setScalar(s.scale);
+      obj.updateMatrix();
+      mesh.setMatrixAt(i, obj.matrix);
+      mesh.setColorAt(i, color.set(s.color ?? "#ffffff"));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [slots]);
   return (
-    <mesh geometry={geometry}>
-      <meshStandardMaterial
-        ref={matRef}
-        color="#3fb8dd"
-        emissive="#2a9fc4"
-        emissiveIntensity={0.15}
-        roughness={0.2}
-        metalness={0.15}
-        transparent
-        opacity={0.9}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
+    <instancedMesh ref={ref} args={[geometry, undefined, slots.length]} castShadow={!unlit} receiveShadow>
+      {unlit ? (
+        <meshBasicMaterial />
+      ) : (
+        <meshStandardMaterial
+          vertexColors={!!geometry.attributes.color}
+          emissive={glow}
+          roughness={0.9}
+          side={THREE.DoubleSide}
+        />
+      )}
+    </instancedMesh>
+  );
+}
+
+function lightFalloff() {
+  const size = 64;
+  const rgba = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const r = Math.hypot((i % size) - 31.5, Math.floor(i / size) - 31.5) / 32;
+    rgba.set([255, 185, 74, Math.round(176 * Math.max(0, 1 - r) ** 2)], i * 4);
+  }
+  const map = new THREE.DataTexture(rgba, size, size);
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
+export function StreetLamps({ isNight }: { isNight: boolean }) {
+  const lamp = useMemo(
+    () => ({
+      slots: village.lamps.map((p) => ({ ...p, scale: 1, rotation: 0, color: "#554332" })),
+      bulbs: village.lamps.map((p) => ({ ...p, scale: 1, rotation: 0, color: "#ffdf91" })),
+      pole: new THREE.CylinderGeometry(0.038, 0.067, 1.22, 7).translate(0, 0.61, 0),
+      cap: new THREE.ConeGeometry(0.24, 0.19, 4).translate(0, 1.54, 0),
+      light: new THREE.CylinderGeometry(0.14, 0.12, 0.27, 8).translate(0, 1.32, 0),
+      map: lightFalloff(),
+    }),
+    [],
+  );
+  return (
+    <>
+      <Instances geometry={lamp.pole} slots={lamp.slots} />
+      <Instances geometry={lamp.cap} slots={lamp.slots} />
+      <Instances geometry={lamp.light} slots={lamp.bulbs} glow={isNight ? "#ffe68c" : "#000000"} />
+      {isNight &&
+        lamp.slots.map((s, i) => (
+          <mesh key={i} position={[s.x, 0.058, s.z]} rotation-x={-Math.PI / 2}>
+            <planeGeometry args={[3.9, 3.9]} />
+            <meshBasicMaterial
+              map={lamp.map}
+              transparent
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+        ))}
+    </>
   );
 }
 
 export function Bridge() {
   return (
-    <group position={[-8.8, 0.1, -1]}>
+    <group position={[-9.2, 0.08, -1]}>
       <mesh castShadow receiveShadow>
-        <boxGeometry args={[4.6, 0.12, 1.5]} />
+        <boxGeometry args={[4.98, 0.12, 1.5]} />
         <meshStandardMaterial color="#8a6a45" roughness={0.85} />
       </mesh>
+      {Array.from({ length: 18 }, (_, i) => (
+        <mesh key={i} position={[(i - 8.5) * 0.275, 0.074, 0]} receiveShadow>
+          <boxGeometry args={[0.258, 0.038, 1.46]} />
+          <meshStandardMaterial color={i % 3 ? "#b7824f" : "#ca9559"} />
+        </mesh>
+      ))}
       {[-0.68, 0.68].map((zOff) => (
         <mesh key={zOff} position={[0, 0.3, zOff]} castShadow>
-          <boxGeometry args={[4.6, 0.3, 0.06]} />
+          <boxGeometry args={[4.98, 0.3, 0.06]} />
           <meshStandardMaterial color="#6b4e32" roughness={0.8} />
         </mesh>
       ))}
@@ -70,85 +118,80 @@ export function Bridge() {
   );
 }
 
-function PavedSegment({
-  from,
-  to,
-  width = 1.5,
-}: {
-  from: [number, number];
-  to: [number, number];
-  width?: number;
-}) {
-  const dx = to[0] - from[0];
-  const dz = to[1] - from[1];
-  const length = Math.hypot(dx, dz);
-  const angle = Math.atan2(dx, dz);
-  const mid: [number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-  const geometry = useMemo(() => buildPavedRoadGeometry(length, width), [length, width]);
-
+export function RuralBuildings({ huts, isNight }: { huts: Prop[]; isNight: boolean }) {
   return (
-    <mesh
-      geometry={geometry}
-      rotation-x={-Math.PI / 2}
-      rotation-z={angle}
-      position={[mid[0], 0.02, mid[1]]}
-      receiveShadow
-    >
-      <meshStandardMaterial vertexColors roughness={0.9} />
-    </mesh>
+    <>
+      <group position={[-0.55, 0, 8.3]} rotation-y={Math.PI}>
+        <mesh position={[0, 0.55, 0]} castShadow>
+          <boxGeometry args={[2.1, 1.1, 1.38]} />
+          <meshStandardMaterial color="#ffe0aa" />
+        </mesh>
+        <mesh position={[0, 1.42, 0]} scale={[1.45, 1, 1]} rotation-y={Math.PI / 4} castShadow>
+          <coneGeometry args={[1.25, 0.74, 4]} />
+          <meshStandardMaterial color="#aa4731" />
+        </mesh>
+        {[-1, 1].flatMap((side) =>
+          [-0.7, 0, 0.7].map((x) => (
+            <mesh key={side + ":" + x} position={[x, 0.51, 0.7 * side]}>
+              <boxGeometry args={[0.4, x === 0 ? 1 : 0.45, 0.04]} />
+              <meshStandardMaterial color="#6f4a34" emissive={isNight && x !== 0 ? "#ffbd55" : "#000000"} />
+            </mesh>
+          )),
+        )}
+      </group>
+      {[...huts, { x: -5.65, z: 0.45, y: 0, rotation: Math.PI, scale: 0.84 }].map((h, i) => (
+        <group key={i} position={[h.x, h.y ?? 0, h.z]} rotation-y={h.rotation} scale={h.scale}>
+          {[-0.46, 0.46].flatMap((x) =>
+            [-0.4, 0.4].map((z) => (
+              <mesh key={x + ":" + z} position={[x, 0.47, z]} castShadow>
+                <boxGeometry args={[0.085, 0.94, 0.085]} />
+                <meshStandardMaterial color="#71462c" />
+              </mesh>
+            )),
+          )}
+          <mesh position={[0, 0.17, 0]}>
+            <boxGeometry args={[1.13, 0.3, 1]} />
+            <meshStandardMaterial color="#bc8b54" />
+          </mesh>
+          <mesh position={[0, 1.19, 0]} rotation-y={Math.PI / 4} castShadow>
+            <coneGeometry args={[1.13, 0.65, 4]} />
+            <meshStandardMaterial color="#ba783d" />
+          </mesh>
+        </group>
+      ))}
+    </>
   );
-}
-
-export function RoadNetwork() {
-  return (
-    <group>
-      <PavedSegment from={[-6.5, -1]} to={[-1, 6.5]} />
-      <PavedSegment from={[-1, 6.5]} to={[9, -1]} />
-      <PavedSegment from={[-1, 6.5]} to={[-4.8, 15.5]} width={1.1} />
-      <PavedSegment from={[-1, 6.5]} to={[5.8, 15.8]} width={1.1} />
-      <PavedSegment from={[-4.8, 2]} to={[5.8, 2]} width={0.9} />
-    </group>
-  );
-}
-
-function Lamp({ position, isNight }: { position: [number, number, number]; isNight: boolean }) {
-  return <group position={position}>
-    <mesh position={[0, 0.65, 0]} castShadow><cylinderGeometry args={[0.035, 0.05, 1.3, 8]} /><meshStandardMaterial color="#3f403b" roughness={0.7} /></mesh>
-    <mesh position={[0, 1.34, 0]}><sphereGeometry args={[0.12, 10, 8]} /><meshStandardMaterial color={isNight ? "#ffe59a" : "#9b8b66"} emissive={isNight ? "#ffc857" : "#000000"} emissiveIntensity={isNight ? 2.5 : 0} /></mesh>
-    {isNight && <pointLight color="#ffd27a" intensity={0.75} distance={4} position={[0, 1.35, 0]} />}
-  </group>;
-}
-
-export function StreetLamps({ isNight }: { isNight: boolean }) {
-  const positions: [number, number, number][] = [[-4.8, 0, 2], [-2.8, 0, 4.8], [1.4, 0, 5.8], [4.5, 0, 3.2], [-3.8, 0, 10], [3.6, 0, 11.2]];
-  return <group>{positions.map((position, i) => <Lamp key={i} position={position} isNight={isNight} />)}</group>;
-}
-
-function SmallBuilding({ position, kind, isNight }: { position: [number, number, number]; kind: "office" | "hut" | "post"; isNight: boolean }) {
-  const size = kind === "office" ? [2.2, 1.2, 1.6] : kind === "hut" ? [1.2, 0.75, 1.1] : [0.9, 0.65, 0.9];
-  return <group position={position}>
-    <mesh position={[0, size[1] / 2, 0]} castShadow><boxGeometry args={size as [number, number, number]} /><meshStandardMaterial color={kind === "office" ? "#d9c5a0" : "#a98258"} roughness={0.9} /></mesh>
-    <mesh position={[0, size[1] + 0.28, 0]} rotation-y={Math.PI / 4} castShadow><coneGeometry args={[kind === "office" ? 1.55 : 0.95, 0.55, 4]} /><meshStandardMaterial color={kind === "office" ? "#b85c42" : "#725036"} roughness={0.85} /></mesh>
-    {kind === "office" && <mesh position={[0, 0.72, size[2] / 2 + 0.015]}><boxGeometry args={[0.35, 0.5, 0.03]} /><meshStandardMaterial color="#4b3325" /></mesh>}
-    {isNight && <pointLight color="#ffd27a" intensity={kind === "office" ? 0.35 : 0.15} distance={3} position={[0, 1, 0]} />}
-  </group>;
-}
-
-export function RuralBuildings({ isNight }: { isNight: boolean }) {
-  return <group>
-    <SmallBuilding position={[-1.1, 0, 9.4]} kind="office" isNight={isNight} />
-    <SmallBuilding position={[-5.9, 0, 13.3]} kind="post" isNight={isNight} />
-    <SmallBuilding position={[6.3, 0, 8.4]} kind="hut" isNight={isNight} />
-    <SmallBuilding position={[-4.2, 0, -2.6]} kind="hut" isNight={isNight} />
-  </group>;
 }
 
 export function VillagePlaza() {
   return (
-    <group position={[-1, 0.02, 6.5]}>
+    <group position={[-1, 0.052, 5]}>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <circleGeometry args={[1.8, 24]} />
         <meshStandardMaterial color="#cbbfa0" roughness={0.9} />
+      </mesh>
+      {[0.68, 1.46, 1.7].map((r) => (
+        <mesh key={r} position={[0, 0.006, 0]} rotation-x={-Math.PI / 2}>
+          <ringGeometry args={[r, r + 0.085, 32]} />
+          <meshStandardMaterial color="#a55b38" />
+        </mesh>
+      ))}
+      {Array.from({ length: 12 }, (_, i) => {
+        const a = (i * Math.PI) / 6;
+        return (
+          <mesh key={i} position={[Math.sin(a) * 1.1, 0.01, Math.cos(a) * 1.1]} rotation-y={a + Math.PI / 4}>
+            <boxGeometry args={[0.32, 0.016, 0.32]} />
+            <meshStandardMaterial color={i % 2 ? "#698281" : "#c0824b"} />
+          </mesh>
+        );
+      })}
+      <mesh position={[0, 0.13, 0]} receiveShadow>
+        <cylinderGeometry args={[0.52, 0.62, 0.26, 12]} />
+        <meshStandardMaterial color="#968472" />
+      </mesh>
+      <mesh position={[0, 0.27, 0]}>
+        <cylinderGeometry args={[0.47, 0.47, 0.035, 16]} />
+        <meshStandardMaterial color="#55cad4" />
       </mesh>
       <mesh position={[0, 0.25, 0]} castShadow>
         <cylinderGeometry args={[0.1, 0.14, 0.5, 8]} />
@@ -185,7 +228,7 @@ function CandiBentarTower({ mirrored }: { mirrored: boolean }) {
 
 export function CandiBentarGate() {
   return (
-    <group position={[-11.4, 0, -1]} rotation-y={Math.PI / 2}>
+    <group position={[-11.64, 0.1, -1]} rotation-y={Math.PI / 2}>
       <CandiBentarTower mirrored={false} />
       <CandiBentarTower mirrored />
     </group>
@@ -212,93 +255,5 @@ export function ToriiGate() {
         <meshStandardMaterial color="#2a2420" roughness={0.6} />
       </mesh>
     </group>
-  );
-}
-
-type Scattered = { x: number; z: number; scale: number; rotation: number };
-
-function scatterPositions(
-  count: number,
-  seed: number,
-  xRange: [number, number],
-  zRange: [number, number],
-  exclude: (x: number, z: number) => boolean
-): Scattered[] {
-  const rand = seededRandom(seed);
-  const out: Scattered[] = [];
-  let guard = 0;
-  while (out.length < count && guard < count * 6) {
-    guard++;
-    const x = xRange[0] + rand() * (xRange[1] - xRange[0]);
-    const z = zRange[0] + rand() * (zRange[1] - zRange[0]);
-    if (exclude(x, z)) continue;
-    out.push({ x, z, scale: 0.7 + rand() * 0.7, rotation: rand() * Math.PI * 2 });
-  }
-  return out;
-}
-
-function isExcluded(x: number, z: number): boolean {
-  if (x > -10.8 && x < -6.3) return true; // river + bridge corridor
-  const dx = x - -1;
-  const dz = z - 6.5;
-  if (Math.sqrt(dx * dx + dz * dz) < 2.4) return true; // plaza
-  return false;
-}
-
-function ScatterGroup({
-  geometry,
-  count,
-  seed,
-  xRange,
-  zRange,
-  baseY = 0,
-}: {
-  geometry: THREE.BufferGeometry;
-  count: number;
-  seed: number;
-  xRange: [number, number];
-  zRange: [number, number];
-  baseY?: number;
-}) {
-  const meshRef = useRef<THREE.InstancedMesh>(null);
-  const slots = useMemo(
-    () => scatterPositions(count, seed, xRange, zRange, isExcluded),
-    [count, seed, xRange, zRange]
-  );
-
-  useEffect(() => {
-    const mesh = meshRef.current;
-    if (!mesh) return;
-    const m = new THREE.Matrix4();
-    for (let i = 0; i < slots.length; i++) {
-      const s = slots[i];
-      m.compose(
-        new THREE.Vector3(s.x, baseY, s.z),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, s.rotation, 0)),
-        new THREE.Vector3(s.scale, s.scale, s.scale)
-      );
-      mesh.setMatrixAt(i, m);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-  }, [slots, baseY]);
-
-  return (
-    <instancedMesh ref={meshRef} args={[geometry, undefined, slots.length]} receiveShadow>
-      <meshStandardMaterial vertexColors roughness={0.9} />
-    </instancedMesh>
-  );
-}
-
-export function GroundScatter() {
-  const grassGeo = useMemo(() => getGrassTuftGeometry(), []);
-  const rockGeo = useMemo(() => getRockGeometry(), []);
-  const bushGeo = useMemo(() => getBushGeometry(), []);
-
-  return (
-    <>
-      <ScatterGroup geometry={grassGeo} count={680} seed={211} xRange={[-7, 24]} zRange={[-23, 23]} />
-      <ScatterGroup geometry={rockGeo} count={50} seed={221} xRange={[-7, 24]} zRange={[-23, 23]} />
-      <ScatterGroup geometry={bushGeo} count={64} seed={231} xRange={[-7, 24]} zRange={[-23, 23]} />
-    </>
   );
 }

@@ -6,13 +6,12 @@ let conifertreeGeometry: THREE.BufferGeometry | null = null;
 let broadleafTreeGeometry: THREE.BufferGeometry | null = null;
 const subakHouseGeometries = new Map<string, THREE.BufferGeometry>();
 const satoyamaHouseGeometries = new Map<string, THREE.BufferGeometry>();
-let paddyGeometry: THREE.BufferGeometry | null = null;
 let villagerGeometry: THREE.BufferGeometry | null = null;
 let rockGeometry: THREE.BufferGeometry | null = null;
 let bushGeometry: THREE.BufferGeometry | null = null;
 let grassTuftGeometry: THREE.BufferGeometry | null = null;
 
-export const ROOF_PALETTE = ["#e04f4f", "#3f7fd4", "#f2b23a"];
+export const ROOF_PALETTE = ["#ba5034", "#465c66", "#d58446", "#834638"];
 
 function paint(geo: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
   const color = new THREE.Color(hex);
@@ -49,22 +48,6 @@ function roofSlab(eaveX: number, rise: number, depth: number, thickness: number)
   return geo;
 }
 
-// --- Subak hillside terracing: shared math so terrain, paddies and walls agree. ---
-export const HILL_EDGE_X = -8; // east edge of the terraced hill, elevation 0 here
-export const HILL_FAR_X = -22.5; // western crest
-export const TERRACE_WIDTH = 1.85;
-export const TERRACE_STEP = 0.34;
-export const TERRACE_COLS = Math.round((HILL_EDGE_X - HILL_FAR_X) / TERRACE_WIDTH);
-
-export function terraceColumnIndex(x: number): number {
-  if (x >= HILL_EDGE_X) return 0;
-  return Math.min(TERRACE_COLS - 1, Math.floor((HILL_EDGE_X - x) / TERRACE_WIDTH));
-}
-
-export function terraceHeight(x: number): number {
-  return terraceColumnIndex(x) * TERRACE_STEP;
-}
-
 export function getTreeGeometry(): THREE.BufferGeometry {
   if (conifertreeGeometry) return conifertreeGeometry;
   const trunk = new THREE.CylinderGeometry(0.08, 0.12, 0.6, 7);
@@ -82,7 +65,7 @@ export function getTreeGeometry(): THREE.BufferGeometry {
       piece(foliageMid, "#4cb155"),
       piece(foliageTop, "#5fc463"),
     ],
-    false
+    false,
   );
   return conifertreeGeometry;
 }
@@ -111,7 +94,7 @@ export function getBroadleafTreeGeometry(): THREE.BufferGeometry {
   return broadleafTreeGeometry;
 }
 
-/** Balinese-inspired stilted pavilion house: toy-bright walls, chunky rounded forms, candy roof. */
+/** Balinese-inspired stilted pavilion house: warm plaster and terracotta tiles. */
 export function getSubakHouseGeometry(roofColor: string = ROOF_PALETTE[0]): THREE.BufferGeometry {
   const cached = subakHouseGeometries.get(roofColor);
   if (cached) return cached;
@@ -167,23 +150,30 @@ export function getSubakHouseGeometry(roofColor: string = ROOF_PALETTE[0]): THRE
       piece(platform, "#d9c9a0"),
       ...pillars.map((g) => piece(g, "#8a5a3a")),
       piece(steps, "#c9b588"),
-      piece(walls, "#f0954f"),
+      piece(walls, "#edb87a"),
       piece(doorTrim, "#5a3a22"),
-      piece(windowA, "#6fd4e8"),
-      piece(windowB, "#6fd4e8"),
+      piece(windowA, "#38525a"),
+      piece(windowB, "#38525a"),
       piece(roofLeft, roofColor),
       piece(roofRight, roofColor),
-      piece(ridge, roofColor),
+      piece(ridge, "#49362d"),
+      ...Array.from({ length: 6 }, (_, i) => {
+        const seam = roofLeft
+          .clone()
+          .scale(1, 1, 0.028)
+          .translate(0, 0.017, (i - 2.5) * 0.15);
+        return [piece(seam, "#804b3e"), piece(seam.clone().rotateY(Math.PI), "#804b3e")];
+      }).flat(),
       piece(finial, "#ffd35c"),
       piece(lantern, "#ffd35c"),
     ],
-    false
+    false,
   );
   subakHouseGeometries.set(roofColor, geometry);
   return geometry;
 }
 
-/** Satoyama-inspired farmhouse: cream walls, timber cross-beams, chunky candy-colored roof. */
+/** Satoyama-inspired farmhouse: cream walls, timber cross-beams, chunky tiled roof. */
 export function getSatoyamaHouseGeometry(roofColor: string = ROOF_PALETTE[1]): THREE.BufferGeometry {
   const cached = satoyamaHouseGeometries.get(roofColor);
   if (cached) return cached;
@@ -229,13 +219,20 @@ export function getSatoyamaHouseGeometry(roofColor: string = ROOF_PALETTE[1]): T
       piece(beamB, "#8a5a3a"),
       piece(beamMid, "#8a5a3a"),
       piece(beamSill, "#8a5a3a"),
-      piece(windowGlass, "#6fd4e8"),
+      piece(windowGlass, "#38525a"),
       piece(roofLeft, roofColor),
       piece(roofRight, roofColor),
-      piece(ridge, roofColor),
+      piece(ridge, "#49362d"),
+      ...Array.from({ length: 6 }, (_, i) => {
+        const seam = roofLeft
+          .clone()
+          .scale(1, 1, 0.028)
+          .translate(0, 0.017, (i - 2.5) * 0.15);
+        return [piece(seam, "#804b3e"), piece(seam.clone().rotateY(Math.PI), "#804b3e")];
+      }).flat(),
       piece(chimney, "#c9ccd0"),
     ],
-    false
+    false,
   );
   satoyamaHouseGeometries.set(roofColor, geometry);
   return geometry;
@@ -243,18 +240,19 @@ export function getSatoyamaHouseGeometry(roofColor: string = ROOF_PALETTE[1]): T
 
 export function getVillagerGeometry(): THREE.BufferGeometry {
   if (villagerGeometry) return villagerGeometry;
-  const body = new THREE.CapsuleGeometry(0.09, 0.22, 2, 6);
-  body.translate(0, 0.22, 0);
-  const head = new THREE.SphereGeometry(0.08, 8, 6);
-  head.translate(0, 0.42, 0);
-  villagerGeometry = mergeGeometries([body, head].map((g) => g.toNonIndexed()), false);
+  const body = new THREE.CylinderGeometry(0.079, 0.112, 0.22, 7).translate(0, 0.218, 0);
+  const head = new THREE.SphereGeometry(0.083, 8, 6).translate(0, 0.39, 0);
+  const hat = new THREE.ConeGeometry(0.145, 0.096, 9).translate(0, 0.49, 0);
+  const feet = [-1, 1].map((side) =>
+    piece(new THREE.BoxGeometry(0.06, 0.14, 0.08).translate(side * 0.052, 0.07, 0), "#483a33"),
+  );
+  villagerGeometry = mergeGeometries([
+    piece(body, "#ffffff"),
+    piece(head, "#ffce9e"),
+    piece(hat, "#ffdf83"),
+    ...feet,
+  ]);
   return villagerGeometry;
-}
-
-export function getPaddyGeometry(): THREE.BufferGeometry {
-  if (paddyGeometry) return paddyGeometry;
-  paddyGeometry = new THREE.BoxGeometry(1.5, 0.08, 1.5);
-  return paddyGeometry;
 }
 
 /** Low irregular rock cluster for ground scatter. */
@@ -264,10 +262,7 @@ export function getRockGeometry(): THREE.BufferGeometry {
   big.scale(1, 0.7, 0.85);
   const small = new THREE.DodecahedronGeometry(0.13, 0);
   small.translate(0.16, -0.04, 0.08);
-  rockGeometry = mergeGeometries(
-    [piece(big, "#8a8678"), piece(small, "#787568")],
-    false
-  );
+  rockGeometry = mergeGeometries([piece(big, "#8a8678"), piece(small, "#787568")], false);
   return rockGeometry;
 }
 
@@ -297,67 +292,21 @@ export function getGrassTuftGeometry(): THREE.BufferGeometry {
   a.translate(0, 0.13, 0);
   const b = a.clone();
   b.rotateY(Math.PI / 2);
-  grassTuftGeometry = mergeGeometries(
-    [piece(a, "#7fc24f"), piece(b, "#6fb348")],
-    false
-  );
+  grassTuftGeometry = mergeGeometries([piece(a, "#7fc24f"), piece(b, "#6fb348")], false);
   return grassTuftGeometry;
 }
 
-export function seededRandom(seed: number) {
-  let value = seed;
-  return () => {
-    value = (value * 9301 + 49297) % 233280;
-    return value / 233280;
-  };
-}
-
-/** Builds a flat winding ribbon mesh (river) from centerline points and per-point half-widths. */
-export function buildRibbonGeometry(points: THREE.Vector3[], widths: number[]): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const indices: number[] = [];
-  const up = new THREE.Vector3(0, 1, 0);
-
-  for (let i = 0; i < points.length; i++) {
-    const prev = points[Math.max(0, i - 1)];
-    const next = points[Math.min(points.length - 1, i + 1)];
-    const tangent = new THREE.Vector3().subVectors(next, prev).normalize();
-    const side = new THREE.Vector3().crossVectors(tangent, up).normalize();
-    const half = widths[i] / 2;
-    const left = new THREE.Vector3().copy(points[i]).addScaledVector(side, -half);
-    const right = new THREE.Vector3().copy(points[i]).addScaledVector(side, half);
-    positions.push(left.x, left.y, left.z, right.x, right.y, right.z);
+// Three tapered blades per clump. The instance tint reflects the crop type.
+export function riceClump() {
+  const points: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const angle = (i * 2 * Math.PI) / 3;
+    const x = Math.cos(angle),
+      z = Math.sin(angle);
+    points.push(-z * 0.055, 0, x * 0.055, z * 0.055, 0, -x * 0.055, x * 0.105, 0.25 + i * 0.044, z * 0.105);
   }
-
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = i * 2;
-    const b = i * 2 + 1;
-    const c = (i + 1) * 2;
-    const d = (i + 1) * 2 + 1;
-    indices.push(a, c, b, b, c, d);
-  }
-
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geo.setIndex(indices);
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
   geo.computeVertexNormals();
-  return geo;
-}
-
-/** Builds a paved road segment with alternating light/dark stone tiles via vertex color. */
-export function buildPavedRoadGeometry(length: number, width: number, tileLength = 0.9): THREE.BufferGeometry {
-  const segments = Math.max(1, Math.round(length / tileLength));
-  const geo = new THREE.PlaneGeometry(width, length, 1, segments);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  const colors: number[] = [];
-  const colorA = new THREE.Color("#9c9382");
-  const colorB = new THREE.Color("#8a8070");
-  for (let i = 0; i < pos.count; i++) {
-    const v = pos.getY(i);
-    const tileIndex = Math.floor(((v + length / 2) / length) * segments);
-    const c = tileIndex % 2 === 0 ? colorA : colorB;
-    colors.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   return geo;
 }

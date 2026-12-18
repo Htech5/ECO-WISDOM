@@ -12,11 +12,11 @@ export function VillageCanvas({ visuals, water, isNight }: { visuals: VillageVis
       <Canvas
         shadows={{ type: THREE.PCFShadowMap }}
         dpr={[1, 1.5]}
-        camera={{ position: [6, 13, 26], fov: 42 }}
+        camera={{ position: [4, 19, 24], fov: 42 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
       >
         <color attach="background" args={[isNight ? "#11182f" : "#bcd7e0"]} />
-        <fog attach="fog" args={[isNight ? "#11182f" : "#bcd7e0", 20, 42]} />
+        <fog attach="fog" args={[isNight ? "#11182f" : "#bcd7e0", 29, 56]} />
         <Suspense fallback={null}>
           <VillageScene visuals={visuals} water={water} isNight={isNight} />
         </Suspense>

@@ -118,21 +118,19 @@ export function computeRemainingEP(activeIds: string[]): number {
 export type VillageVisualState = {
   irrigationLevel: number; // 0..1, flooded/reflective rice paddies
   forestDensity: number; // 0..1
-  farmType: "default" | "biodiverse" | "intensive";
+  biodiverse: boolean;
+  intensive: boolean;
   cohesion: number; // 0..1, affects villager/flag props
   culturalMarkers: boolean;
 };
 
 export function computeVillageVisuals(activeIds: string[]): VillageVisualState {
   const has = (id: string) => activeIds.includes(id);
-  let farmType: VillageVisualState["farmType"] = "default";
-  if (has("pertanian_intensif")) farmType = "intensive";
-  else if (has("pertanian_biodiversitas")) farmType = "biodiverse";
-
   return {
     irrigationLevel: has("irigasi_kolektif") ? 1 : 0.25,
     forestDensity: has("restorasi_hutan") ? 1 : 0.35,
-    farmType,
+    biodiverse: has("pertanian_biodiversitas"),
+    intensive: has("pertanian_intensif"),
     cohesion: has("musyawarah_petani") ? 1 : 0.4,
     culturalMarkers: has("pertukaran_budaya"),
   };
