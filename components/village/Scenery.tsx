@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import * as THREE from "three";
 import { village, type Prop } from "@/lib/villageLayout";
 
@@ -9,11 +9,17 @@ export function Instances({
   slots,
   glow,
   unlit = false,
+  castShadow = !unlit,
+  receiveShadow = true,
+  children,
 }: {
   geometry: THREE.BufferGeometry;
   slots: Prop[];
   glow?: string;
   unlit?: boolean;
+  castShadow?: boolean;
+  receiveShadow?: boolean;
+  children?: ReactNode;
 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -32,10 +38,15 @@ export function Instances({
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [slots]);
+  }, [slots, geometry]);
   return (
-    <instancedMesh ref={ref} args={[geometry, undefined, slots.length]} castShadow={!unlit} receiveShadow>
-      {unlit ? (
+    <instancedMesh
+      ref={ref}
+      args={[geometry, undefined, slots.length]}
+      castShadow={castShadow}
+      receiveShadow={receiveShadow}
+    >
+      {children ?? (unlit ? (
         <meshBasicMaterial />
       ) : (
         <meshStandardMaterial
@@ -44,7 +55,7 @@ export function Instances({
           roughness={0.9}
           side={THREE.DoubleSide}
         />
-      )}
+      ))}
     </instancedMesh>
   );
 }
@@ -70,44 +81,48 @@ export function StreetLamps({ isNight }: { isNight: boolean }) {
       pole: new THREE.CylinderGeometry(0.038, 0.067, 1.22, 7).translate(0, 0.61, 0),
       cap: new THREE.ConeGeometry(0.24, 0.19, 4).translate(0, 1.54, 0),
       light: new THREE.CylinderGeometry(0.14, 0.12, 0.27, 8).translate(0, 1.32, 0),
+      pools: village.lamps.map((p) => ({ ...p, y: 0.058, scale: 1, rotation: 0 })),
+      plane: new THREE.PlaneGeometry(3.9, 3.9).rotateX(-Math.PI / 2),
       map: lightFalloff(),
     }),
     [],
   );
+  useEffect(() => () => lamp.map.dispose(), [lamp]);
   return (
     <>
       <Instances geometry={lamp.pole} slots={lamp.slots} />
       <Instances geometry={lamp.cap} slots={lamp.slots} />
       <Instances geometry={lamp.light} slots={lamp.bulbs} glow={isNight ? "#ffe68c" : "#000000"} />
-      {isNight &&
-        lamp.slots.map((s, i) => (
-          <mesh key={i} position={[s.x, 0.058, s.z]} rotation-x={-Math.PI / 2}>
-            <planeGeometry args={[3.9, 3.9]} />
-            <meshBasicMaterial
-              map={lamp.map}
-              transparent
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-            />
-          </mesh>
-        ))}
+      {isNight && (
+        <Instances geometry={lamp.plane} slots={lamp.pools} unlit receiveShadow={false}>
+          <meshBasicMaterial map={lamp.map} transparent blending={THREE.AdditiveBlending} depthWrite={false} />
+        </Instances>
+      )}
     </>
   );
 }
 
 export function Bridge() {
+  const boards = useMemo(() => ({
+    geometry: new THREE.BoxGeometry(0.258, 0.038, 1.46),
+    slots: Array.from({ length: 18 }, (_, i) => ({
+      x: (i - 8.5) * 0.275,
+      y: 0.074,
+      z: 0,
+      rotation: 0,
+      scale: 1,
+      color: i % 3 ? "#b7824f" : "#ca9559",
+    })),
+  }), []);
   return (
     <group position={[-9.2, 0.08, -1]}>
       <mesh castShadow receiveShadow>
         <boxGeometry args={[4.98, 0.12, 1.5]} />
         <meshStandardMaterial color="#8a6a45" roughness={0.85} />
       </mesh>
-      {Array.from({ length: 18 }, (_, i) => (
-        <mesh key={i} position={[(i - 8.5) * 0.275, 0.074, 0]} receiveShadow>
-          <boxGeometry args={[0.258, 0.038, 1.46]} />
-          <meshStandardMaterial color={i % 3 ? "#b7824f" : "#ca9559"} />
-        </mesh>
-      ))}
+      <Instances {...boards} castShadow={false}>
+        <meshStandardMaterial />
+      </Instances>
       {[-0.68, 0.68].map((zOff) => (
         <mesh key={zOff} position={[0, 0.3, zOff]} castShadow>
           <boxGeometry args={[4.98, 0.3, 0.06]} />
@@ -164,6 +179,20 @@ export function RuralBuildings({ huts, isNight }: { huts: Prop[]; isNight: boole
 }
 
 export function VillagePlaza() {
+  const tiles = useMemo(() => ({
+    geometry: new THREE.BoxGeometry(0.32, 0.016, 0.32),
+    slots: Array.from({ length: 12 }, (_, i) => {
+      const a = (i * Math.PI) / 6;
+      return {
+        x: Math.sin(a) * 1.1,
+        y: 0.01,
+        z: Math.cos(a) * 1.1,
+        rotation: a + Math.PI / 4,
+        scale: 1,
+        color: i % 2 ? "#698281" : "#c0824b",
+      };
+    }),
+  }), []);
   return (
     <group position={[-1, 0.052, 5]}>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
@@ -176,15 +205,9 @@ export function VillagePlaza() {
           <meshStandardMaterial color="#a55b38" />
         </mesh>
       ))}
-      {Array.from({ length: 12 }, (_, i) => {
-        const a = (i * Math.PI) / 6;
-        return (
-          <mesh key={i} position={[Math.sin(a) * 1.1, 0.01, Math.cos(a) * 1.1]} rotation-y={a + Math.PI / 4}>
-            <boxGeometry args={[0.32, 0.016, 0.32]} />
-            <meshStandardMaterial color={i % 2 ? "#698281" : "#c0824b"} />
-          </mesh>
-        );
-      })}
+      <Instances {...tiles} castShadow={false} receiveShadow={false}>
+        <meshStandardMaterial />
+      </Instances>
       <mesh position={[0, 0.13, 0]} receiveShadow>
         <cylinderGeometry args={[0.52, 0.62, 0.26, 12]} />
         <meshStandardMaterial color="#968472" />

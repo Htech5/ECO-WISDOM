@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef } from "react";
+import { addAfterEffect, addEffect, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import {
@@ -17,6 +17,7 @@ import {
   getVillagerGeometry,
 } from "@/lib/geometries";
 import { roads, village, type Prop } from "@/lib/villageLayout";
+import { createMotionResolution, villageDpr } from "@/lib/motionResolution";
 import { groundTexture, terraces, villageGround } from "@/lib/landscape";
 import type { VillageVisualState } from "@/lib/policies";
 import {
@@ -57,11 +58,29 @@ const outfits = ["#eb5140", "#5794da", "#fcbf37", "#55beb1", "#c663ad", "#f2ede1
 const person = new THREE.Object3D();
 const position = new THREE.Vector3();
 const direction = new THREE.Vector3();
+const previous = new THREE.Vector3();
+const maxVillagers = 116;
+const movingShadowLayer = 1;
 
-function Villagers({ meeting }: { meeting: boolean }) {
+function Villagers({
+  meeting,
+  onBeforeShadow,
+}: {
+  meeting: boolean;
+  onBeforeShadow: THREE.Object3D["onBeforeShadow"];
+}) {
   const mesh = useRef<THREE.InstancedMesh>(null);
-  const count = meeting ? 116 : 78;
-  const colors = useMemo(() => outfits.map((c) => new THREE.Color(c)), []);
+  const count = meeting ? maxVillagers : 78;
+  useLayoutEffect(() => {
+    const people = mesh.current!;
+    people.layers.enable(movingShadowLayer);
+    people.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const colors = outfits.map((c) => new THREE.Color(c));
+    for (let i = 0; i < maxVillagers; i++) {
+      people.setColorAt(i, colors[(i + Math.floor(i / 6)) % colors.length]);
+    }
+    if (people.instanceColor) people.instanceColor.needsUpdate = true;
+  }, []);
   useFrame(({ clock }) => {
     if (!mesh.current) return;
     const time = clock.elapsedTime;
@@ -70,8 +89,11 @@ function Villagers({ meeting }: { meeting: boolean }) {
       const road = roads[i % roads.length];
       const u = ((time * (0.49 + (i % 5) * 0.067)) / road.length + i * 0.618) % 2;
       const t = u < 1 ? u : 2 - u;
-      road.curve.getPointAt(t, position);
-      road.curve.getTangentAt(t, direction);
+      // Match Curve.getTangent's finite difference with reusable vectors and one arc-length lookup.
+      const parameter = road.curve.getUtoTmapping(t, t * road.length);
+      road.curve.getPoint(parameter, position);
+      road.curve.getPoint(Math.max(0, parameter - 0.0001), previous);
+      road.curve.getPoint(Math.min(1, parameter + 0.0001), direction).sub(previous).normalize();
       const offset = u < 1 ? 0.13 : -0.13;
       person.position.set(
         position.x + offset * direction.z,
@@ -92,13 +114,17 @@ function Villagers({ meeting }: { meeting: boolean }) {
       person.scale.setScalar(0.92 + 0.06 * (i % 3));
       person.updateMatrix();
       mesh.current.setMatrixAt(i, person.matrix);
-      mesh.current.setColorAt(i, colors[(i + Math.floor(i / 6)) % colors.length]);
     }
     mesh.current.instanceMatrix.needsUpdate = true;
-    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
   });
   return (
-    <instancedMesh ref={mesh} args={[getVillagerGeometry(), undefined, 116]} castShadow frustumCulled={false}>
+    <instancedMesh
+      ref={mesh}
+      args={[getVillagerGeometry(), undefined, maxVillagers]}
+      castShadow
+      frustumCulled={false}
+      onBeforeShadow={onBeforeShadow}
+    >
       <meshStandardMaterial vertexColors />
     </instancedMesh>
   );
@@ -188,9 +214,10 @@ function Landscape({
     [],
   );
   const { irrigationLevel, biodiverse, intensive } = visuals;
+  const irrigationWater = irrigationLevel > 0.5 ? water : 0;
   const plots = useMemo(
-    () => terraces({ irrigationLevel, biodiverse, intensive }, water),
-    [irrigationLevel, biodiverse, intensive, water],
+    () => terraces({ irrigationLevel, biodiverse, intensive }, irrigationWater),
+    [irrigationLevel, biodiverse, intensive, irrigationWater],
   );
   useEffect(() => () => plots.fields.dispose(), [plots]);
   useEffect(
@@ -260,8 +287,125 @@ function Landscape({
         </group>
       )}
       <Gathering meeting={visuals.cohesion > 0.6} festival={visuals.culturalMarkers} />
-      <Villagers meeting={visuals.cohesion > 0.6} />
     </>
+  );
+}
+
+function useStaticShadows(visuals: VillageVisualState, water: number, isNight: boolean) {
+  const sun = useRef<THREE.DirectionalLight>(null);
+  const canvas = useThree((state) => state.gl.domElement);
+  const cache = useMemo(() => new THREE.WebGLRenderTarget(1, 1, {
+    format: THREE.RedFormat,
+    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
+  }), []);
+
+  // Layer 0 draws all casters. Layer 1 draws only villagers over the saved PCF depth.
+  useLayoutEffect(() => {
+    const layers = sun.current!.shadow.camera.layers;
+    const invalidate = () => layers.set(0);
+    invalidate();
+    canvas.addEventListener("webglcontextrestored", invalidate);
+    return () => canvas.removeEventListener("webglcontextrestored", invalidate);
+  }, [canvas, visuals, water, isNight]);
+  useEffect(() => () => cache.dispose(), [cache]);
+
+  const beforeVillagerShadow: THREE.Object3D["onBeforeShadow"] = (renderer, _, _camera, shadowCamera) => {
+    const map = renderer.getRenderTarget();
+    if (!map?.depthTexture || !cache.depthTexture) return;
+    if (shadowCamera.layers.isEnabled(0)) {
+      cache.setSize(map.width, map.height);
+      renderer.initRenderTarget(cache);
+      renderer.copyTextureToTexture(map.depthTexture, cache.depthTexture);
+      shadowCamera.layers.set(movingShadowLayer);
+    } else {
+      renderer.copyTextureToTexture(cache.depthTexture, map.depthTexture);
+    }
+    // The depth copy unbinds the framebuffer. Resume the shadow pass for the villagers.
+    renderer.setRenderTarget(map);
+  };
+  return { sun, beforeVillagerShadow };
+}
+
+function VillageCamera() {
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const invalidate = useThree((state) => state.invalidate);
+  const frameTime = useRef(0);
+  const lastRender = useRef(-Infinity);
+  const moved = useRef(false);
+  const resolution = useMemo(() => createMotionResolution(), []);
+  const currentScale = useRef(1);
+
+  useLayoutEffect(() => {
+    const orbit = controls.current!;
+    let previous: number | undefined;
+
+    // Request the first frame immediately, even when the idle timer is between ticks.
+    // Drei keeps requesting frames while the camera is moving or coasting.
+    const requestFrame = () => invalidate();
+    const start = () => {
+      requestFrame();
+      document.addEventListener("pointermove", requestFrame);
+    };
+    const end = () => document.removeEventListener("pointermove", requestFrame);
+    const change = () => {
+      moved.current = true;
+    };
+    orbit.addEventListener("start", start);
+    orbit.addEventListener("end", end);
+    orbit.addEventListener("change", change);
+    window.addEventListener("blur", end);
+
+    // Use the browser's frame timestamp so a busy main thread doesn't distort rotation speed.
+    const removeBefore = addEffect((time) => {
+      frameTime.current = time;
+      const seconds = previous === undefined ? 0 : Math.min((time - previous) / 1000, 0.05);
+      previous = time;
+      orbit.dampingFactor = 1 - Math.exp(-12 * seconds);
+    });
+    // OrbitControls also updates on pointer events. Keep accumulating those deltas
+    // until Drei applies them together on the next frame.
+    const removeAfter = addAfterEffect(() => {
+      orbit.dampingFactor = 0;
+    });
+    return () => {
+      end();
+      window.removeEventListener("blur", end);
+      orbit.removeEventListener("start", start);
+      orbit.removeEventListener("end", end);
+      orbit.removeEventListener("change", change);
+      removeBefore();
+      removeAfter();
+    };
+  }, [invalidate]);
+
+  // Keep input and damping at display speed, but avoid back-to-back GPU work.
+  // On 120/144 Hz displays this draws every other refresh. At 60/90 Hz it draws every refresh.
+  useFrame(({ gl, scene, camera, setDpr, viewport }) => {
+    if (frameTime.current - lastRender.current < 9.5) {
+      invalidate();
+      return;
+    }
+    lastRender.current = frameTime.current;
+    const scale = resolution(frameTime.current, moved.current);
+    moved.current = false;
+    if (scale !== currentScale.current) {
+      currentScale.current = scale;
+      setDpr(scale === 1 ? villageDpr : viewport.dpr * scale);
+    }
+    gl.render(scene, camera);
+  }, 1);
+
+  return (
+    <OrbitControls
+      ref={controls}
+      enableDamping
+      dampingFactor={0}
+      enablePan
+      minDistance={6}
+      maxDistance={41}
+      maxPolarAngle={Math.PI / 2.42}
+      target={[-5, 0.6, 2]}
+    />
   );
 }
 
@@ -274,12 +418,14 @@ export function VillageScene({
   water: number;
   isNight: boolean;
 }) {
+  const { sun, beforeVillagerShadow } = useStaticShadows(visuals, water, isNight);
   return (
     <>
       <hemisphereLight
         args={[isNight ? "#869fe0" : "#fff9ed", isNight ? "#49587c" : "#c1ad84", isNight ? 0.83 : 1.65]}
       />
       <directionalLight
+        ref={sun}
         position={[-11, 18, 9]}
         intensity={isNight ? 0.58 : 2.14}
         color={isNight ? "#a2bcfa" : "#ffefd5"}
@@ -294,14 +440,12 @@ export function VillageScene({
         shadow-camera-near={0.1}
         shadow-camera-far={65}
       />
-      <Landscape visuals={visuals} water={water} isNight={isNight} />
-      <OrbitControls
-        enablePan
-        minDistance={6}
-        maxDistance={41}
-        maxPolarAngle={Math.PI / 2.42}
-        target={[-5, 0.6, 2]}
-      />
+      {/* Shadow traversal must finish every static caster before the villagers. */}
+      <group>
+        <Landscape visuals={visuals} water={water} isNight={isNight} />
+      </group>
+      <Villagers meeting={visuals.cohesion > 0.6} onBeforeShadow={beforeVillagerShadow} />
+      <VillageCamera />
     </>
   );
 }

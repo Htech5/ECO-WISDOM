@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 let conifertreeGeometry: THREE.BufferGeometry | null = null;
@@ -22,13 +22,14 @@ function paint(geo: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
     arr[i * 3 + 1] = color.g;
     arr[i * 3 + 2] = color.b;
   }
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(arr, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
   return geo;
 }
 
 function piece(geo: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
-  const nonIndexed = geo.index ? geo.toNonIndexed() : geo;
-  return paint(nonIndexed, hex);
+  // These models use vertex colors only. Keep shared vertices and hard normal seams.
+  geo.deleteAttribute("uv");
+  return paint(geo.index ? geo : mergeVertices(geo, 1e-8), hex);
 }
 
 /** Chunky rounded box for a soft, toy-like silhouette. */

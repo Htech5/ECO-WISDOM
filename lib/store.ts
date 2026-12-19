@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Language } from "./i18n";
@@ -67,8 +68,10 @@ export const useVillageStore = create<VillageState>()(
 
 export function useVillageDerived() {
   const activePolicyIds = useVillageStore((s) => s.activePolicyIds);
-  const indicators = computeIndicators(activePolicyIds);
-  const remainingEP = computeRemainingEP(activePolicyIds);
-  const visuals = computeVillageVisuals(activePolicyIds);
-  return { indicators, remainingEP, visuals, startingEP: STARTING_EP };
+  return useMemo(() => ({
+    indicators: computeIndicators(activePolicyIds),
+    remainingEP: computeRemainingEP(activePolicyIds),
+    visuals: computeVillageVisuals(activePolicyIds),
+    startingEP: STARTING_EP,
+  }), [activePolicyIds]);
 }

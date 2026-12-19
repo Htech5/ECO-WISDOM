@@ -58,7 +58,8 @@ export function roadClearance(p: Point) {
   let gap = Infinity;
   for (const road of roads) {
     for (const q of road.points) {
-      if (Math.abs(q.x - p.x) > gap + road.width / 2) continue;
+      const limit = gap + road.width / 2;
+      if (Math.abs(q.x - p.x) > limit || Math.abs(q.z - p.z) > limit) continue;
       gap = Math.min(gap, distance(p, q) - road.width / 2);
     }
   }
@@ -82,7 +83,7 @@ function planVillage() {
     p.x > bank(p.z, 1) + radius + 0.55 &&
     p.x < 24 - radius &&
     Math.abs(p.z) < 23.5 - radius &&
-    occupied.every((q) => distance(p, q) > radius + q.radius);
+    occupied.every((q) => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 > (radius + q.radius) ** 2);
 
   for (const road of roads) {
     for (let d = 1; d < road.length; d += 4.1 + rand()) {
@@ -117,8 +118,13 @@ function planVillage() {
       }
     }
   }
+  const yards = houses.map((h) => ({ house: h, length: distance(h, h.door) }));
   function inYard(p: Point, r: number) {
-    return houses.some((h) => distance(p, h) + distance(p, h.door) < distance(h, h.door) + r);
+    return yards.some(({ house, length }) => {
+      const limit = length + r;
+      if (Math.abs(p.x - house.x) >= limit || Math.abs(p.z - house.z) >= limit) return false;
+      return distance(p, house) + distance(p, house.door) < limit;
+    });
   }
   for (let i = 0; i < 4500 && trees.length < 350; i++) {
     const x = -7 + rand() * 31,

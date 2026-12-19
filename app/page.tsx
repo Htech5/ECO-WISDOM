@@ -38,7 +38,12 @@ export default function Home() {
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-stone-900">
-      <VillageCanvas visuals={visuals} water={indicators.water} isNight={isNight} />
+      <VillageCanvas
+        visuals={visuals}
+        water={indicators.water}
+        isNight={isNight}
+        panelOpen={tab !== "simulation"}
+      />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-3 p-3 sm:p-4">
         <div className="flex items-start justify-between gap-2">
